@@ -6,8 +6,17 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-07
+
+Payment instructions in the generated XML (MTX-595). Additive only: no 2.2.0 public member changed.
+
 ### Added
 
+- Three optional init properties on `EInvoicePayment`: `PaymentMeansText` (BT-82, the `name` attribute of
+  `cac:PaymentMeans/cbc:PaymentMeansCode`, at most 100 characters, `BR-RO-L1016`), `RemittanceInformation` (BT-83,
+  `cac:PaymentMeans/cbc:PaymentID`, at most 140, `BR-RO-L140`) and `AccountName` (BT-85,
+  `cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:Name`, at most 200, `BR-RO-L208`). Values are emitted trimmed;
+  a null or blank value emits nothing, and the XML of an existing document is byte-identical.
 - `EInvoiceDocument.VatCurrencyRate` (RON per one unit of `CurrencyCode`). A document in any ISO 4217 currency is generated
   with `cbc:TaxCurrencyCode` RON (BT-6) and a second `cac:TaxTotal` in RON (BT-111, the total VAT converted with the rate).
   Required for a non-RON currency (BR-RO-030); RON documents are unchanged.
@@ -16,6 +25,9 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 - `EInvoiceDocumentGuard` no longer refuses non-RON currencies (`decision-4` removed). A currency must be an ISO 4217
   alpha-3 code (`BR-CL-04`).
+- The 18 generator guard messages, the generator's `BR-CL-18` fallback and the 3 `RomanianAddressConverter` messages
+  no longer contain document values (IBAN, CUI, VAT id, invoice number, county, city, country code, currency, unit
+  code, quantities, prices, rates, VAT category, exemption reason code). Rule ids and `ParamName`s are unchanged.
 
 ## [2.2.0] - 2026-10-18
 

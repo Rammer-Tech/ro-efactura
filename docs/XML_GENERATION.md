@@ -58,7 +58,10 @@ var seller = new EInvoiceSeller
 ### (g) B2B — Romanian VAT-payer buyer in Bucharest, paid by bank transfer
 
 The buyer's VAT id (BT-48) and legal id (BT-47) are both emitted; `County = "București"` becomes `RO-B` and
-`City = "Sector 3"` becomes `SECTOR3` (BR-RO-101/111). The payment emits code `30` + the IBAN (BR-61).
+`City = "Sector 3"` becomes `SECTOR3` (BR-RO-101/111). The payment emits code `30`, the IBAN (BR-61) and the
+three optional `EInvoicePayment` texts, all inside `cac:PaymentMeans`: `PaymentMeansText` (BT-82) as the `name`
+attribute of `cbc:PaymentMeansCode`, `RemittanceInformation` (BT-83) as `cbc:PaymentID` and `AccountName`
+(BT-85) as `cac:PayeeFinancialAccount/cbc:Name`. A null or blank text emits nothing.
 
 ```csharp
 var invoice = new EInvoiceDocument
@@ -81,7 +84,12 @@ var invoice = new EInvoiceDocument
             CountryCode = "RO"
         }
     },
-    Payment = new EInvoicePayment("RO49 AAAA 1B31 0075 9384 0000"),
+    Payment = new EInvoicePayment("RO49 AAAA 1B31 0075 9384 0000")
+    {
+        AccountName = "SC Test Generator SRL",
+        RemittanceInformation = "Factura TST-E8-0001",
+        PaymentMeansText = "Transfer bancar"
+    },
     Lines =
     [
         new EInvoiceLine { Name = "Servicii dezvoltare software", Quantity = 10m, UnitCode = "HUR",
@@ -364,7 +372,7 @@ whitespace, and strips the prefixes `județul`, `judet`, `jud.`, `jud`, `municip
 | `Satu Mare`, `Satu-Mare` | `RO-SM` |
 | `Ilfov` | `RO-IF` |
 | `București`, `Municipiul Bucuresti`, `B`, `RO-B` | `RO-B` |
-| `Atlantida` | `ArgumentException` `[BR-RO-110] Unknown Romanian county 'Atlantida'.` |
+| `Atlantida` | `ArgumentException` `[BR-RO-110] Unknown Romanian county.` |
 
 | Input (Bucharest city) | Output (BT-37/BT-52) |
 |---|---|
@@ -385,17 +393,20 @@ the sector in `EInvoiceAddress.City`. For a foreign address `County` is ignored.
 `Generate` validates the whole document before building any XML. A null document throws
 `ArgumentNullException`; every other problem — including a text with a character that XML 1.0 does not
 allow and amounts outside the `decimal` range — throws `ArgumentException` whose message starts with an
-id in brackets, and whose `ParamName` is the member path (e.g. `Lines[1].UnitPrice`). The id is the
-official rule id (the schematron assert id — for length rules ANAF prints a shorter tag, e.g. assert
-`BR-RO-L0502` is shown as `[BR-RO-L050]`); where no official rule applies it is the business term id
-(e.g. `[BT-153]`) or the decision id (`[decision-4]`, `[scope-v1]`). Text lengths are measured like the
-schematron's `string-length(normalize-space(.))` on the emitted (trimmed) value: runs of space, tab, CR
-and LF count as one character, while every no-break space (U+00A0) counts as a character of its own.
+id in brackets, and whose `ParamName` is the member path (e.g. `Lines[1].UnitPrice`).
+
+Messages name the field and the reason, never the value you passed.
+
+The id is the official rule id (the schematron assert id — for length rules ANAF prints a shorter tag, e.g.
+assert `BR-RO-L0502` is shown as `[BR-RO-L050]`); where no official rule applies it is the business term id
+(e.g. `[BT-153]`) or the decision id (`[scope-v1]`). Text lengths are measured like the schematron's
+`string-length(normalize-space(.))` on the emitted (trimmed) value: runs of space, tab, CR and LF count as
+one character, while every no-break space (U+00A0) counts as a character of its own.
 
 | Rule id | When |
 |---|---|
 | `BR-02`, `BR-RO-010`, `BR-RO-L155` | Invoice number blank, without a digit, or over 200 characters |
-| `decision-4` | `CurrencyCode` is not `RON` |
+| `BR-CL-04`, `BR-RO-030` | `CurrencyCode` is not an ISO 4217 alpha-3 code; a non-RON document without `VatCurrencyRate` |
 | `BR-RO-A020`, `BT-22`, `BR-RO-L302` | More than 20 notes, a blank note, a note over 300 characters |
 | `BR-RO-L301` | Payment terms over 300 characters |
 | `BR-55`, `BR-RO-L156` | Billing reference number blank or over 200 characters |
@@ -420,10 +431,11 @@ and LF count as one character, while every no-break space (U+00A0) counts as a c
 | `BR-O-02` | O line from a seller with `IsVatPayer = true` |
 | `BR-E-10`, `BR-CL-22`, `BT-120` | E line without `VatExemption`; reason code not `VATEX-…`; reason text over 200 |
 | `BR-61`, `BT-84` | Payment without IBAN, or IBAN failing the ISO 13616 mod-97 check |
+| `BR-RO-L1016`, `BR-RO-L140`, `BR-RO-L208` | Payment means text over 100, remittance information over 140, payee account name over 200 characters |
 | `BR-CO-25` | Positive amount due without `DueDate` or `PaymentTerms` |
 | `BT-131` | A line's quantity × unit price is outside the `decimal` range (`ParamName` `Lines[i]`) |
 | `BT-106` | The invoice totals or a group's VAT are outside the `decimal` range (`ParamName` `Lines`) |
-| the field's `BT-…` (e.g. `BT-1`, `BT-44`, `BT-153`) | An emitted text contains a character not allowed in XML 1.0 (a C0 control other than tab/CR/LF, U+FFFE/U+FFFF, a lone surrogate), e.g. `[BT-153] Item name (BT-153) of line 1 contains U+000B, not allowed in XML 1.0.` |
+| the field's `BT-…` (e.g. `BT-1`, `BT-44`, `BT-82`, `BT-83`, `BT-85`, `BT-153`) | An emitted text contains a character not allowed in XML 1.0 (a C0 control other than tab/CR/LF, U+FFFE/U+FFFF, a lone surrogate), e.g. `[BT-153] Item name (BT-153) of line 1 contains U+000B, not allowed in XML 1.0.` |
 
 The BR-CO-09, BR-CL-14 and BR-CL-23 lists are copied verbatim from the 1.0.9 artifacts
 (`EN16931-UBL-model.sch:74`, `EN16931-UBL-codes.sch:81`, `EN16931-UBL-codes.sch:156`).

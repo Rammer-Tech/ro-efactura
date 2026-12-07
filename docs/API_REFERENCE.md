@@ -1,6 +1,6 @@
 # RoEFactura API Reference
 
-This document describes the public API surface of the `RoEFactura` NuGet package (v2.2.0). It is
+This document describes the public API surface of the `RoEFactura` NuGet package (v2.3.0). It is
 organized by feature area and includes usage notes for each interface and model. For validation-rule
 details, see [VALIDATION_RULES.md](VALIDATION_RULES.md); for migration from 1.x, see the "Migrating
 from 1.x" section in the [README](../README.md).
@@ -396,7 +396,7 @@ rule violation.
 | `EInvoiceLine` | required `Name`, `Quantity`, `UnitPrice`, `VatCategory`; optional `UnitCode` (`"H87"`), `VatRate`, `Description`, `Note` |
 | `EInvoiceVatCategory` | enum `Standard` (S), `Exempt` (E), `NotSubject` (O) |
 | `EInvoiceVatExemption(string? ReasonCode, string? Reason)` | BT-121/BT-120 of the single Exempt breakdown |
-| `EInvoicePayment(string Iban)` | credit transfer; const `CreditTransferPaymentMeansCode = "30"` |
+| `EInvoicePayment(string Iban)` | credit transfer; const `CreditTransferPaymentMeansCode = "30"`; *(2.3.0)* init `PaymentMeansText` (BT-82), `RemittanceInformation` (BT-83), `AccountName` (BT-85) |
 | `EInvoiceBillingReference(string Number, DateOnly IssueDate)` | preceding invoice (BG-3), for storno |
 
 ### `EInvoiceTotalsCalculator`

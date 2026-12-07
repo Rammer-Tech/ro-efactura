@@ -182,7 +182,10 @@ public class EInvoiceDocumentGuardTests
     {
         EInvoiceDocument document = ValidDocument() with { Payment = new EInvoicePayment("RO49AAAA1B31007593840001") };
 
-        AssertRejected(document, "[BT-84]");
+        ArgumentException exception = AssertRejected(document, "[BT-84]");
+
+        exception.Message.Should().NotContain("RO49AAAA1B31007593840001");
+        exception.ParamName.Should().Be("Payment.Iban");
     }
 
     [Fact]
@@ -466,7 +469,8 @@ public class EInvoiceDocumentGuardTests
 
         ArgumentException exception = AssertRejected(document, "[BR-RO-120]");
 
-        exception.Message.Should().Contain("BR-O-02").And.Contain("LegalRegistrationId").And.Contain(EInvoiceTestCases.ForeignBuyerVatId);
+        exception.Message.Should().Contain("BR-O-02").And.Contain("LegalRegistrationId").And.Contain("the VatId is not RO followed by 2-10 digits");
+        exception.Message.Should().NotContain(EInvoiceTestCases.ForeignBuyerVatId);
         exception.ParamName.Should().Be("Buyer.LegalRegistrationId");
     }
 

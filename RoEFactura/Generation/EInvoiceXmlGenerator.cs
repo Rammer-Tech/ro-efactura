@@ -11,8 +11,10 @@ namespace RoEFactura.Generation;
 /// </summary>
 /// <remarks>
 /// The output follows the official CIUS-RO validation artifacts 1.0.9 (specification identifier
-/// <see cref="RomanianConstants.CustomizationId"/>): TypeCode 380, currency RON, one TaxTotal, no
-/// UBLVersionID/ProfileID, no document-level allowances or charges.
+/// <see cref="RomanianConstants.CustomizationId"/>): TypeCode 380, no UBLVersionID/ProfileID, no
+/// document-level allowances or charges. Amounts are in the document currency (BT-5) with one TaxTotal;
+/// a currency other than RON adds TaxCurrencyCode RON (BT-6) and a second TaxTotal with the VAT in RON
+/// (BT-111).
 /// </remarks>
 public sealed class EInvoiceXmlGenerator : IEInvoiceXmlGenerator
 {
@@ -170,11 +172,22 @@ public sealed class EInvoiceXmlGenerator : IEInvoiceXmlGenerator
             return null;
         }
 
-        // BT-81 = 30 credit transfer (BR-49, BR-CL-16); BT-84 IBAN (BR-50, BR-61).
+        // BT-81 = 30 (BR-49, BR-CL-16) with optional BT-82 @name (BR-RO-L1016); BT-83 (BR-RO-L140);
+        // BT-84 IBAN (BR-50, BR-61); BT-85 (BR-RO-L208). Blank optional texts emit nothing.
         return CacElement("PaymentMeans",
-            CbcElement("PaymentMeansCode", EInvoicePayment.CreditTransferPaymentMeansCode),
+            new XElement(Cbc + "PaymentMeansCode",
+                OptionalText(payment.PaymentMeansText) is { } meansText ? new XAttribute("name", meansText) : null,
+                EInvoicePayment.CreditTransferPaymentMeansCode),
+            OptionalText(payment.RemittanceInformation) is { } remittance ? CbcElement("PaymentID", remittance) : null,
             CacElement("PayeeFinancialAccount",
-                CbcElement("ID", EInvoiceDocumentGuard.NormalizeIban(payment.Iban))));
+                CbcElement("ID", EInvoiceDocumentGuard.NormalizeIban(payment.Iban)),
+                OptionalText(payment.AccountName) is { } accountName ? CbcElement("Name", accountName) : null));
+    }
+
+    /// <summary>The trimmed text, or null when there is nothing to emit.</summary>
+    private static string? OptionalText(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     private static XElement? BuildPaymentTerms(string? paymentTerms)
@@ -296,7 +309,7 @@ public sealed class EInvoiceXmlGenerator : IEInvoiceXmlGenerator
             EInvoiceVatCategory.Standard => "S",
             EInvoiceVatCategory.Exempt => "E",
             EInvoiceVatCategory.NotSubject => "O",
-            _ => throw new ArgumentOutOfRangeException(nameof(category), category, "[BR-CL-18] Unsupported VAT category.")
+            _ => throw new ArgumentOutOfRangeException(nameof(category), "[BR-CL-18] Unsupported VAT category.")
         };
     }
 

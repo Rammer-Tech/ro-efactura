@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -27,6 +26,9 @@ internal static class EInvoiceDocumentGuard
     private const int MaxNotes = 20;                     // BR-RO-A020
     private const int MaxNoteLength = 300;               // BR-RO-L302 / BR-RO-L303
     private const int MaxPaymentTermsLength = 300;       // BR-RO-L301
+    private const int MaxPaymentMeansTextLength = 100;   // BR-RO-L1016
+    private const int MaxRemittanceInformationLength = 140; // BR-RO-L140
+    private const int MaxPayeeAccountNameLength = 200;   // BR-RO-L208
     private const int MaxPrecedingNumberLength = 200;    // BR-RO-L156
     private const int MaxPartyNameLength = 200;          // BR-RO-L201 / BR-RO-L203
     private const int MaxLegalFormLength = 1000;         // BR-RO-L1000
@@ -72,7 +74,7 @@ internal static class EInvoiceDocumentGuard
         // BR-RO-010: BT-1 must contain at least one digit.
         if (!Digit.IsMatch(document.Number))
         {
-            throw Error("BR-RO-010", $"Invoice number (BT-1) must contain at least one digit; got '{document.Number}'.", "Number");
+            throw Error("BR-RO-010", "Invoice number (BT-1) must contain at least one digit.", "Number");
         }
 
         // BR-RO-L155 (reported by ANAF as BR-RO-L200): BT-1 at most 200 characters.
@@ -85,14 +87,14 @@ internal static class EInvoiceDocumentGuard
         string currency = NormalizeCurrency(document.CurrencyCode);
         if (!Regex.IsMatch(currency, "^[A-Z]{3}$"))
         {
-            throw Error("BR-CL-04", $"Document currency (BT-5) must be an ISO 4217 alpha-3 code; got '{document.CurrencyCode}'.", "CurrencyCode");
+            throw Error("BR-CL-04", "Document currency (BT-5) must be an ISO 4217 alpha-3 code.", "CurrencyCode");
         }
 
         // BR-RO-030: a document currency other than RON needs the VAT accounting currency RON (BT-6) and the VAT in RON
         // (BT-111), which the converted VAT needs the rate for (RON per one unit of the document currency).
         if (currency != VatAccountingCurrency && (document.VatCurrencyRate is not { } vatRate || vatRate <= 0m))
         {
-            throw Error("BR-RO-030", $"A {currency} invoice needs VatCurrencyRate (RON per {currency}) to write the VAT in RON (BT-111).", "VatCurrencyRate");
+            throw Error("BR-RO-030", "A document currency other than RON (BT-5) needs VatCurrencyRate (RON per unit of BT-5) to write the VAT in RON (BT-111).", "VatCurrencyRate");
         }
 
         IReadOnlyList<string> notes = document.Notes ?? [];
@@ -162,7 +164,7 @@ internal static class EInvoiceDocumentGuard
         // BR-CO-26: the seller must be identifiable; BT-30 carries the CUI digits.
         if (NormalizeCui(seller.Cui) is null)
         {
-            throw Error("BR-CO-26", $"Seller CUI (BT-30) must be 2-10 digits, optionally prefixed by RO; got '{seller.Cui}'.", "Seller.Cui");
+            throw Error("BR-CO-26", "Seller CUI (BT-30) must be 2-10 digits, optionally prefixed by RO.", "Seller.Cui");
         }
 
         // BR-RO-L1000: seller additional legal information (BT-33) at most 1000 characters.
@@ -181,7 +183,7 @@ internal static class EInvoiceDocumentGuard
         // v1 scope: the library issues invoices for Romanian sellers only.
         if (NormalizeCountryCode(seller.Address.CountryCode) != RomaniaCountryCode)
         {
-            throw Error("scope-v1", $"The seller address must be in Romania (CountryCode 'RO'); got '{seller.Address.CountryCode}'.", "Seller.Address.CountryCode");
+            throw Error("scope-v1", "The seller address must be in Romania (CountryCode 'RO').", "Seller.Address.CountryCode");
         }
     }
 
@@ -239,7 +241,7 @@ internal static class EInvoiceDocumentGuard
             // BT-129 precision: at most 3 decimals so the emitted value is exact (micro-taxe E4 parity).
             if (!HasAtMostDecimals(line.Quantity, MaxQuantityDecimals))
             {
-                throw Error("BT-129", $"Invoiced quantity (BT-129) must have at most {MaxQuantityDecimals} decimals; got {Invariant(line.Quantity)} (line {number}).", $"{path}.Quantity");
+                throw Error("BT-129", $"Invoiced quantity (BT-129) must have at most {MaxQuantityDecimals} decimals (line {number}).", $"{path}.Quantity");
             }
 
             // BR-27: the item net price (BT-146) shall not be negative.
@@ -251,13 +253,13 @@ internal static class EInvoiceDocumentGuard
             // BT-146 precision: at most 4 decimals so the emitted PriceAmount is exact (micro-taxe E4 parity).
             if (!HasAtMostDecimals(line.UnitPrice, MaxPriceDecimals))
             {
-                throw Error("BT-146", $"PriceAmount (BT-146) must have at most {MaxPriceDecimals} decimals; got {Invariant(line.UnitPrice)} (line {number}).", $"{path}.UnitPrice");
+                throw Error("BT-146", $"PriceAmount (BT-146) must have at most {MaxPriceDecimals} decimals (line {number}).", $"{path}.UnitPrice");
             }
 
             // BT-131 = BT-129 x BT-146 must fit System.Decimal (decimal arithmetic throws OverflowException).
             if (!FitsDecimalProduct(line.Quantity, line.UnitPrice, out OverflowException? overflow))
             {
-                throw Error("BT-131", $"Line net amount (BT-131) = quantity (BT-129) {Invariant(line.Quantity)} x unit price (BT-146) {Invariant(line.UnitPrice)} is outside the System.Decimal range (line {number}).", path, overflow);
+                throw Error("BT-131", $"Line net amount (BT-131) = quantity (BT-129) x unit price (BT-146) is outside the System.Decimal range (line {number}).", path, overflow);
             }
 
             // BR-23: the unit of measure (BT-130) is mandatory.
@@ -269,7 +271,7 @@ internal static class EInvoiceDocumentGuard
             // BR-CL-23: unit code from UN/ECE Rec 20 with Rec 21 extension.
             if (!OfficialCodeLists.UnitCodes.Contains(line.UnitCode.Trim()))
             {
-                throw Error("BR-CL-23", $"Unit code '{line.UnitCode}' is not in the UN/ECE Recommendation 20/21 list (line {number}).", $"{path}.UnitCode");
+                throw Error("BR-CL-23", $"Unit code (BT-130) is not in the UN/ECE Recommendation 20/21 list (line {number}).", $"{path}.UnitCode");
             }
 
             ValidateLineVat(line, number, path, sellerIsVatPayer);
@@ -281,13 +283,13 @@ internal static class EInvoiceDocumentGuard
         // BR-CL-18: the line VAT category must be one of the supported UNCL5305 codes (S, E, O).
         if (!Enum.IsDefined(line.VatCategory))
         {
-            throw Error("BR-CL-18", $"Unknown VAT category {(int)line.VatCategory} (line {number}).", $"{path}.VatCategory");
+            throw Error("BR-CL-18", $"VAT category (BT-151) is not one of the supported codes S, E, O (line {number}).", $"{path}.VatCategory");
         }
 
         // BT-152 precision: at most 2 decimals.
         if (!HasAtMostDecimals(line.VatRate, MaxRateDecimals))
         {
-            throw Error("BT-152", $"VAT rate (BT-152) must have at most {MaxRateDecimals} decimals; got {Invariant(line.VatRate)} (line {number}).", $"{path}.VatRate");
+            throw Error("BT-152", $"VAT rate (BT-152) must have at most {MaxRateDecimals} decimals (line {number}).", $"{path}.VatRate");
         }
 
         switch (line.VatCategory)
@@ -373,7 +375,7 @@ internal static class EInvoiceDocumentGuard
         // upper-cased value that is emitted; on NotSubject invoices BR-O-02 omits BT-48).
         if (emitsVatId && !OfficialCodeLists.VatIdPrefixes.Contains(VatIdPrefix(NormalizeVatId(buyer.VatId!))))
         {
-            throw Error("BR-CO-09", $"Buyer VAT identifier (BT-48) must start with a country prefix from the BR-CO-09 list (e.g. RO, DE, EL); got '{buyer.VatId}'.", "Buyer.VatId");
+            throw Error("BR-CO-09", "Buyer VAT identifier (BT-48) must start with a country prefix from the BR-CO-09 list (e.g. RO, DE, EL).", "Buyer.VatId");
         }
 
         if (buyer.IsNaturalPerson || emitsVatId || BuyerLegalId(document) is not null)
@@ -395,7 +397,7 @@ internal static class EInvoiceDocumentGuard
         // "BT-47 or BT-48" requirement is applied here as well.
         string given = string.IsNullOrWhiteSpace(buyer.VatId)
             ? "no VatId was given"
-            : $"VatId '{buyer.VatId}' is not RO followed by 2-10 digits";
+            : "the VatId is not RO followed by 2-10 digits";
         throw Error("BR-RO-120", $"The buyer has no identifier to emit: BT-48 (VatId) is omitted on NotSubject (O) invoices (BR-O-02), and only an RO VatId is converted to BT-47 (its CUI digits); {given}. Pass the buyer's legal registration identifier (LegalRegistrationId, BT-47).", "Buyer.LegalRegistrationId");
     }
 
@@ -419,7 +421,7 @@ internal static class EInvoiceDocumentGuard
         if (!string.IsNullOrWhiteSpace(exemption.ReasonCode)
             && !exemption.ReasonCode.Trim().StartsWith("VATEX-", StringComparison.OrdinalIgnoreCase))
         {
-            throw Error("BR-CL-22", $"VAT exemption reason code (BT-121) must be a VATEX code; got '{exemption.ReasonCode}'.", "VatExemption.ReasonCode");
+            throw Error("BR-CL-22", "VAT exemption reason code (BT-121) must be a VATEX code.", "VatExemption.ReasonCode");
         }
 
         // BT-120 is passed through up to 200 characters (micro-taxe E4 parity).
@@ -442,7 +444,25 @@ internal static class EInvoiceDocumentGuard
             // BT-84: ISO 13616 IBAN with a valid mod-97 checksum.
             if (!IsValidIban(NormalizeIban(payment.Iban)))
             {
-                throw Error("BT-84", $"'{payment.Iban}' is not a valid IBAN (ISO 13616 mod-97 check failed).", "Payment.Iban");
+                throw Error("BT-84", "The payee IBAN (BT-84) is not a valid IBAN (ISO 13616 mod-97 check failed).", "Payment.Iban");
+            }
+
+            // BR-RO-L1016: payment means text (BT-82) at most 100 characters.
+            if (NormalizedLength(payment.PaymentMeansText) > MaxPaymentMeansTextLength)
+            {
+                throw Error("BR-RO-L1016", $"Payment means text (BT-82) must not exceed {MaxPaymentMeansTextLength} characters.", "Payment.PaymentMeansText");
+            }
+
+            // BR-RO-L140: remittance information (BT-83) at most 140 characters.
+            if (NormalizedLength(payment.RemittanceInformation) > MaxRemittanceInformationLength)
+            {
+                throw Error("BR-RO-L140", $"Remittance information (BT-83) must not exceed {MaxRemittanceInformationLength} characters.", "Payment.RemittanceInformation");
+            }
+
+            // BR-RO-L208: payee account name (BT-85) at most 200 characters.
+            if (NormalizedLength(payment.AccountName) > MaxPayeeAccountNameLength)
+            {
+                throw Error("BR-RO-L208", $"Payee account name (BT-85) must not exceed {MaxPayeeAccountNameLength} characters.", "Payment.AccountName");
             }
         }
 
@@ -486,6 +506,13 @@ internal static class EInvoiceDocumentGuard
         }
 
         CheckXmlText(document.PaymentTerms, "BT-20", "Payment terms (BT-20)", "PaymentTerms");
+        if (document.Payment is { } payment)
+        {
+            CheckXmlText(payment.PaymentMeansText, "BT-82", "Payment means text (BT-82)", "Payment.PaymentMeansText");
+            CheckXmlText(payment.RemittanceInformation, "BT-83", "Remittance information (BT-83)", "Payment.RemittanceInformation");
+            CheckXmlText(payment.AccountName, "BT-85", "Payee account name (BT-85)", "Payment.AccountName");
+        }
+
         CheckXmlText(document.BillingReference?.Number, "BT-25", "Preceding invoice number (BT-25)", "BillingReference.Number");
 
         EInvoiceSeller seller = document.Seller;
@@ -582,7 +609,7 @@ internal static class EInvoiceDocumentGuard
         // BR-CL-14: ISO 3166-1 alpha-2 country code.
         if (!OfficialCodeLists.CountryCodes.Contains(countryCode))
         {
-            throw Error("BR-CL-14", $"{party} country code '{address.CountryCode}' is not an ISO 3166-1 alpha-2 code.", $"{prefix}.CountryCode");
+            throw Error("BR-CL-14", $"{party} country code ({(seller ? "BT-40" : "BT-55")}) is not an ISO 3166-1 alpha-2 code.", $"{prefix}.CountryCode");
         }
 
         // BR-RO-081/082: address line 1 (BT-35/BT-50) is mandatory.
@@ -619,7 +646,7 @@ internal static class EInvoiceDocumentGuard
             {
                 string reason = string.IsNullOrWhiteSpace(address.County)
                     ? "a Romanian address requires the county"
-                    : $"unknown Romanian county '{address.County}'";
+                    : "unknown Romanian county";
                 throw Error(seller ? "BR-RO-110" : "BR-RO-111", $"{party} address: {reason}.", $"{prefix}.County");
             }
 
@@ -628,7 +655,7 @@ internal static class EInvoiceDocumentGuard
             {
                 if (!RomanianAddressConverter.TryToBucharestSector(address.City, out string sector))
                 {
-                    throw Error(seller ? "BR-RO-100" : "BR-RO-101", $"{party} address: a Bucharest address requires a sector (1-6) in the city; got '{address.City}'.", $"{prefix}.City");
+                    throw Error(seller ? "BR-RO-100" : "BR-RO-101", $"{party} address: a Bucharest address requires a sector (1-6) in the city.", $"{prefix}.City");
                 }
 
                 city = sector;
@@ -784,11 +811,6 @@ internal static class EInvoiceDocumentGuard
     private static string NormalizeSpace(string value)
     {
         return XmlWhitespaceRun.Replace(value.Trim(XmlWhitespace), " ");
-    }
-
-    private static string Invariant(decimal value)
-    {
-        return value.ToString(CultureInfo.InvariantCulture);
     }
 
     private static ArgumentException Error(string ruleId, string message, string paramName, Exception? innerException = null)

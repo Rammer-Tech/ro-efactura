@@ -44,7 +44,7 @@ dotnet add package RoEFactura
 
 ### PackageReference
 ```xml
-<PackageReference Include="RoEFactura" Version="2.0.0" />
+<PackageReference Include="RoEFactura" Version="2.3.0" />
 ```
 
 ## Quick Start

@@ -57,9 +57,12 @@ public class RomanianAddressConverterTests
     {
         Action act = () => RomanianAddressConverter.ToCountyCode("Atlantida");
 
-        act.Should().Throw<ArgumentException>()
-            .WithMessage("*BR-RO-110*Atlantida*")
-            .Which.ParamName.Should().Be("county");
+        ArgumentException exception = act.Should().Throw<ArgumentException>()
+            .WithMessage("[BR-RO-110] Unknown Romanian county.*")
+            .Which;
+
+        exception.Message.Should().NotContain("Atlantida");
+        exception.ParamName.Should().Be("county");
     }
 
     [Theory]
