@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
+using RoEFactura.Utilities;
 using RoEFactura.Validation.Constants;
 using UblSharp.CommonAggregateComponents;
 
@@ -251,6 +252,6 @@ public class InvoiceLineValidator : AbstractValidator<InvoiceLineType>
         if (string.IsNullOrEmpty(value))
             return 0;
 
-        return Regex.Replace(value.Trim(), @"\s+", " ").Length;
+        return CharacterCount.Of(Regex.Replace(value.Trim(), @"\s+", " "));
     }
 }

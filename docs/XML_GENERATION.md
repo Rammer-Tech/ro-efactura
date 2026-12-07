@@ -401,7 +401,8 @@ The id is the official rule id (the schematron assert id — for length rules AN
 assert `BR-RO-L0502` is shown as `[BR-RO-L050]`); where no official rule applies it is the business term id
 (e.g. `[BT-153]`) or the decision id (`[scope-v1]`). Text lengths are measured like the schematron's
 `string-length(normalize-space(.))` on the emitted (trimmed) value: runs of space, tab, CR and LF count as
-one character, while every no-break space (U+00A0) counts as a character of its own.
+one character, while every no-break space (U+00A0) counts as a character of its own. A character outside the
+Basic Multilingual Plane (for example an emoji) counts once, not as its two UTF-16 units.
 
 | Rule id | When |
 |---|---|

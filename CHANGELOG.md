@@ -29,6 +29,12 @@ Payment instructions in the generated XML (MTX-595). Additive only: no 2.2.0 pub
   no longer contain document values (IBAN, CUI, VAT id, invoice number, county, city, country code, currency, unit
   code, quantities, prices, rates, VAT category, exemption reason code). Rule ids and `ParamName`s are unchanged.
 
+### Fixed
+
+- Text length limits (generator guard and `RoCiusUblValidator`, including invoice lines) count characters like the
+  schematron's `string-length`, not UTF-16 units: a character outside the Basic Multilingual Plane counts once, so a
+  value within the limit is no longer rejected.
+
 ## [2.2.0] - 2026-10-18
 
 Named `HttpClient` for ANAF OAuth token requests (MTX-144). Additive only: no 2.1.0 public member changed.

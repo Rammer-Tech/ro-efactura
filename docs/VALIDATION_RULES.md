@@ -169,7 +169,8 @@ XML alone, so `PayeePartyValidator` does not implement it (see the XML doc comme
     real schematron would accept. It will not catch small VAT miscalculations the way a ±0.01 check would;
     `ValidateWithAnafAsync` remains the authoritative check for that.
 - Length rules use `string-length(normalize-space(.))` semantics (trim + collapse internal whitespace runs
-  before measuring), matching the schematron exactly.
+  before measuring), matching the schematron exactly. The length is counted in characters (code points), as
+  `string-length` does: a character outside the Basic Multilingual Plane (for example an emoji) counts once.
 
 ## UblSharp-specific leniency
 

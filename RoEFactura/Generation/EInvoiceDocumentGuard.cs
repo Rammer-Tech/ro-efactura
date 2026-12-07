@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
 using System.Xml;
+using RoEFactura.Utilities;
 using RoEFactura.Validation.Constants;
 
 namespace RoEFactura.Generation;
@@ -800,11 +801,12 @@ internal static class EInvoiceDocumentGuard
     /// Mirrors the schematron's <c>string-length(normalize-space(.))</c> on the value as emitted. The builder
     /// emits <c>value.Trim()</c> (.NET trims every Unicode white space); XPath <c>normalize-space</c> then trims
     /// and collapses only XML white space (<c>[ \t\r\n]+</c>), so a no-break space (U+00A0) or any other
-    /// Unicode space inside the value is counted character by character.
+    /// Unicode space inside the value is counted character by character. Characters are code points
+    /// (<see cref="CharacterCount"/>), so one outside the Basic Multilingual Plane counts once.
     /// </summary>
     private static int NormalizedLength(string? value)
     {
-        return string.IsNullOrEmpty(value) ? 0 : NormalizeSpace(value.Trim()).Length;
+        return string.IsNullOrEmpty(value) ? 0 : CharacterCount.Of(NormalizeSpace(value.Trim()));
     }
 
     /// <summary>XPath 1.0 <c>normalize-space</c>: trims and collapses runs of space, tab, CR and LF only.</summary>
