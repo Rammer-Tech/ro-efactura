@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
+using RoEFactura.Utilities;
 using RoEFactura.Validation.Constants;
 using RoEFactura.Validation.PartyValidators;
 using UblSharp;
@@ -210,7 +211,7 @@ public class RoCiusUblValidator : AbstractValidator<InvoiceType>
         if (string.IsNullOrEmpty(value))
             return 0;
 
-        return Regex.Replace(value.Trim(), @"\s+", " ").Length;
+        return CharacterCount.Of(Regex.Replace(value.Trim(), @"\s+", " "));
     }
 
     private static bool ValidateDecimalPrecision(InvoiceType invoice)

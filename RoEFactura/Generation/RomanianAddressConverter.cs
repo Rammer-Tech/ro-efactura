@@ -115,7 +115,7 @@ public static class RomanianAddressConverter
             throw new ArgumentException("[BR-RO-110] A Romanian county is required.", nameof(county));
         }
 
-        throw new ArgumentException($"[BR-RO-110] Unknown Romanian county '{county}'.", nameof(county));
+        throw new ArgumentException("[BR-RO-110] Unknown Romanian county.", nameof(county));
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public static class RomanianAddressConverter
         }
 
         throw new ArgumentException(
-            $"[BR-RO-100] '{city}' does not name a Bucharest sector; expected SECTOR1..SECTOR6 (e.g. 'Sector 3').",
+            "[BR-RO-100] The city does not name a Bucharest sector; expected SECTOR1..SECTOR6 (e.g. 'Sector 3').",
             nameof(city));
     }
 
@@ -207,7 +207,7 @@ public static class RomanianAddressConverter
             if (!TryToBucharestSector(city, out string sector))
             {
                 throw new ArgumentException(
-                    $"[BR-RO-100] Bucharest address requires a sector (1-6) in the city; got '{city}'.",
+                    "[BR-RO-100] Bucharest address requires a sector (1-6) in the city.",
                     nameof(city));
             }
 
